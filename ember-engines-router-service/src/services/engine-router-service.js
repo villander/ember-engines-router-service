@@ -1,6 +1,5 @@
 import Service from '@ember/service';
 import { assert } from '@ember/debug';
-import { action } from '@ember/object';
 import { dependentKeyCompat } from '@ember/object/compat';
 import { getOwner } from '@ember/application';
 import { namespaceEngineRouteName } from '../utils/namespace-engine-route-name.js';
@@ -38,15 +37,13 @@ export default class EngineRouterService extends Service {
     super.willDestroy();
   }
 
-  @action
-  onRouteWillChange(...args) {
+  onRouteWillChange = (...args) => {
     this.trigger('routeWillChange', ...args);
-  }
+  };
 
-  @action
-  onRouteDidChange(...args) {
+  onRouteDidChange = (...args) => {
     this.trigger('routeDidChange', ...args);
-  }
+  };
 
   // `on`, `one`, `off`, `trigger` and `has` work like the ones on
   // `RouterService`.
