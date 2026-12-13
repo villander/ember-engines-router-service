@@ -4,7 +4,6 @@ import { assert } from '@ember/debug';
 import { action, computed } from '@ember/object';
 import { reads } from '@ember/object/computed';
 import { getOwner } from '@ember/application';
-import Evented from '@ember/object/evented';
 import { namespaceEngineRouteName } from '../utils/namespace-engine-route-name.js';
 import { getRootOwner } from '../utils/root-owner.js';
 import { resemblesURL } from '../utils/resembles-url.js';
@@ -12,7 +11,16 @@ import { resemblesURL } from '../utils/resembles-url.js';
 const warningMessage =
   'Refresh method is not available in ember-source below v4.1';
 
-export default class EngineRouterService extends Service.extend(Evented) {
+// The target is optional when the method is a function.
+function toListener(name, target, method, once) {
+  return !method && typeof target === 'function'
+    ? { name, target: null, method: target, once }
+    : { name, target, method, once };
+}
+
+export default class EngineRouterService extends Service {
+  _listeners = [];
+
   constructor(...args) {
     super(...args);
 
@@ -40,6 +48,82 @@ export default class EngineRouterService extends Service.extend(Evented) {
   @action
   onRouteDidChange(...args) {
     this.trigger('routeDidChange', ...args);
+  }
+
+  // `on`, `one`, `off`, `trigger` and `has` work like the ones on
+  // `RouterService`.
+  on(name, target, method) {
+    return this._addListener(toListener(name, target, method, false));
+  }
+
+  one(name, target, method) {
+    return this._addListener(toListener(name, target, method, true));
+  }
+
+  off(name, target, method) {
+    const listener = toListener(name, target, method);
+    const existing = this._findListener(listener);
+
+    assert(
+      `Cannot remove a '${name}' listener that was not added`,
+      existing || typeof listener.method !== 'function',
+    );
+
+    this._listeners = this._listeners.filter((other) => other !== existing);
+
+    return this;
+  }
+
+  trigger(name, ...args) {
+    // The newest listener runs first.
+    const listeners = this._listeners
+      .filter((listener) => listener.name === name)
+      .reverse();
+
+    for (const { target, method, once } of listeners) {
+      // For example `on('routeDidChange', this.misspelled)`
+      if (!method) {
+        continue;
+      }
+
+      if (once) {
+        this.off(name, target, method);
+      }
+
+      const context = target ?? this;
+      const callback = typeof method === 'function' ? method : context[method];
+
+      callback.apply(context, args);
+    }
+
+    return listeners.length > 0;
+  }
+
+  has(name) {
+    return this._listeners.some((listener) => listener.name === name);
+  }
+
+  _addListener(listener) {
+    const existing = this._findListener(listener);
+
+    if (existing) {
+      this._listeners = this._listeners.map((other) =>
+        other === existing ? listener : other,
+      );
+    } else {
+      this._listeners = [...this._listeners, listener];
+    }
+
+    return this;
+  }
+
+  _findListener({ name, target, method }) {
+    return this._listeners.find(
+      (listener) =>
+        listener.name === name &&
+        listener.target === target &&
+        listener.method === method,
+    );
   }
 
   @reads('externalRouter.rootURL') rootURL;
