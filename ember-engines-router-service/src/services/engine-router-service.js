@@ -1,8 +1,7 @@
-/* eslint-disable ember/no-computed-properties-in-native-classes */
 import Service from '@ember/service';
 import { assert } from '@ember/debug';
-import { action, computed } from '@ember/object';
-import { reads } from '@ember/object/computed';
+import { action } from '@ember/object';
+import { dependentKeyCompat } from '@ember/object/compat';
 import { getOwner } from '@ember/application';
 import { namespaceEngineRouteName } from '../utils/namespace-engine-route-name.js';
 import { getRootOwner } from '../utils/root-owner.js';
@@ -25,7 +24,6 @@ export default class EngineRouterService extends Service {
     super(...args);
 
     this._externalRoutes = getOwner(this)._externalRoutes;
-    // eslint-disable-next-line ember/no-assignment-of-untracked-properties-used-in-tracking-contexts
     this._mountPoint = getOwner(this).mountPoint;
     this.rootApplication = getRootOwner(this);
 
@@ -126,11 +124,17 @@ export default class EngineRouterService extends Service {
     );
   }
 
-  @reads('externalRouter.rootURL') rootURL;
+  @dependentKeyCompat
+  get rootURL() {
+    return this.externalRouter.rootURL;
+  }
 
-  @reads('externalRouter.currentURL') currentURL;
+  @dependentKeyCompat
+  get currentURL() {
+    return this.externalRouter.currentURL;
+  }
 
-  @computed('_mountPoint.length', 'externalRouter.currentRouteName')
+  @dependentKeyCompat
   get currentRouteName() {
     if (this.externalRouter.currentRouteName === this._mountPoint) {
       return 'application';
